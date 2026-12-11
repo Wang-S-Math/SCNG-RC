@@ -601,12 +601,14 @@ for ii in range(Sm):
 邻居线性项个数 = 线性项个数_self
 邻居二次项个数 = 二次项个数_self
 交叉项个数 = 线性项个数_self * 线性项个数_self
+邻居交叉项个数 = 线性项个数_self * 邻居线性项个数   # 不同邻居之间 u_j*u_j' (j!=j')
 
 总项个数_cng = []
 for ii in range(Sm):
     num_nei = len(cc_cng[ii])
     总项 = (线性项个数_self + 二次项个数_self +
-            num_nei * (邻居线性项个数 + 邻居二次项个数 + 交叉项个数) + 1)
+            num_nei * (邻居线性项个数 + 邻居二次项个数 + 交叉项个数) +
+            num_nei * (num_nei - 1) // 2 * 邻居交叉项个数 + 1)   # 修正：补上不同邻居的交叉项
     总项个数_cng.append(总项)
 
 RR_cng = []
@@ -644,6 +646,19 @@ for zz in range(Sm):
             for j in range(邻居线性项个数):
                 RR_cng[zz][start:, xu] = olin_self[:, i] * olin_nei[:, j]
                 xu += 1
+    # 修正：不同邻居之间的交叉项 u_j*u_j' (j<j')，此前缺失（M=2 时恰为 81 个特征）
+    for a in range(len(cc_cng[zz])):
+        for b in range(a + 1, len(cc_cng[zz])):
+            oa = np.c_[xh1gai[cc_cng[zz][a]][start:,:],
+                       xh1gai[cc_cng[zz][a]][start-dt:-dt,:],
+                       xh1gai[cc_cng[zz][a]][start-2*dt:-2*dt,:]]
+            ob = np.c_[xh1gai[cc_cng[zz][b]][start:,:],
+                       xh1gai[cc_cng[zz][b]][start-dt:-dt,:],
+                       xh1gai[cc_cng[zz][b]][start-2*dt:-2*dt,:]]
+            for i in range(线性项个数_self):
+                for j in range(邻居线性项个数):
+                    RR_cng[zz][start:, xu] = oa[:, i] * ob[:, j]
+                    xu += 1
     # 偏置
     RR_cng[zz][start:, xu] = 1
 
@@ -694,6 +709,15 @@ for alw in alwhen:
                     for jj in range(邻居线性项个数):
                         rrzhong[zz][xu] = rrzhong[zz][i1] * rrzhong[ij][jj]
                         xu += 1
+            # 修正：不同邻居之间的交叉项（与拟合侧同一列序）
+            for a in range(len(cc_cng[zz])):
+                for b in range(a + 1, len(cc_cng[zz])):
+                    ia = cc_cng[zz][a]
+                    ib = cc_cng[zz][b]
+                    for i1 in range(线性项个数_self):
+                        for jj in range(邻居线性项个数):
+                            rrzhong[zz][xu] = rrzhong[ia][i1] * rrzhong[ib][jj]
+                            xu += 1
             # 偏置
             rrzhong[zz][xu] = 1
     yct = f变量变形(yc)
